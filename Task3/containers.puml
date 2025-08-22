@@ -1,0 +1,146 @@
+@startuml
+!includeurl /c4/C4_Container.puml
+
+' Persons
+Person(customer, "Клиент", "Клиент")
+Person(owner, "Собственник", "Клиент")
+Person(manager, "Менеджер", "Работает с клиентами и объектами недвижимости, администрирует онлайн-сделки")
+Person(accountant, "Бухгалтер", "Ведёт бухгалтерский учёт")
+Person(biz_analyst, "Бизнес-аналитик", "Оптимизирует процессы и развивает прикладные бизнес-системы. Администрирует системы")
+Person(bi_analyst, "Аналитик BI", "Анализирует данные и готовит отчётность")
+
+System_Boundary(prop, "PropDevelopment [Software System]") {
+
+  ' Web / Mobile frontends
+  Container(web, "Витрина продаж", "JavaScript, React", "Витрина для подбора и бронирования объектов недвижимости")
+  Container(mobile, "Витрина сервисов для собственников", "Mobile app (iOS, Android)", "Мобильные приложения для собственников")
+
+  ' Auth for buyers (Keycloak)
+  Container(auth_buyers, "auth-service-1", "Keycloak", "Сервис аутентификации покупателей")
+  ContainerDb(auth_buyers_db, "auth-db-1", "PostgreSQL", "База данных сервиса аутентификации покупателей")
+
+  ' Client MART / Estate
+  Container(mart_app, "client-mart-app", "Kotlin, Spring Boot", "Информация об объектах недвижимости, онлайн-сделки")
+  ContainerDb(mart_db, "client-mart-db", "PostgreSQL", "База данных для объектов и сделок")
+
+  Container(estate_app, "client-mart-estate-app", "Kotlin, Spring Boot", "Управление информацией об объектах недвижимости")
+  ContainerDb(estate_db, "client-mart-estate-db", "PostgreSQL", "База данных объектов недвижимости")
+
+  ' 3D Tour
+  Container(tour_app, "client-tour-app", "Kotlin, Spring Boot", "Проведение 3D-тура по объекту (онлайн-тур)")
+  ContainerDb(tour_db, "client-tour-db", "PostgreSQL", "База данных проведения онлайн-тура")
+
+  ' Tenant core
+  Container(tenant_core, "tenant-core-app", "Kotlin, Spring Boot", "Приложение для предоставления услуг собственникам")
+  ContainerDb(tenant_core_db, "tenant-core-db", "PostgreSQL", "База данных услуг ЖКХ по собственникам")
+
+  ' Smart home connector
+  Container(smart_home_connector, "smart_home_connector-app", "Kotlin, Spring Boot", "Приложение для предоставления услуг собственникам")
+  ContainerDb(smart_home_connector_db, "smart_home_connector-db", "PostgreSQL", "База данных услуг ЖКХ по собственникам")
+
+  ' CRM side
+  Container(crm_core, "CRM", "Kotlin, Spring Boot", "Система управления данными собственников")
+  ContainerDb(crm_tenant_db, "crm-tenant-db", "PostgreSQL", "База данных CRM по собственникам")
+
+  Container(crm_app, "client-crm-app", "Spring Boot, ElasticSearch, Dynamics CRM", "Система управления клиентскими данными")
+  ContainerDb(crm_db, "crm-db", "MSSQL", "База данных системы CRM")
+
+  ' Internal directory services
+  Container(ad_fin, "Active Directory", "MS Active Directory", "Служба каталогов, которая обслуживает финансовые сервисы")
+  Container(ad_apps, "Active Directory", "MS Active Directory", "Служба каталогов для прикладных бизнес-систем и систем обработки данных")
+
+  ' DWH / Storage
+  Container(dwh, "Хранилище данных", "Greenplum", "Единое хранилище данных для всех систем компании")
+  ContainerDb(dwh_s3, "DWH Хранилище", "S3", "Физическое хранилище данных DWH")
+
+  ' Accounting system (as shown)
+  Container(accounting_sys, "accountant-service-1", "Keycloak", "Система бухгалтерского учёта")
+}
+
+' External systems
+System_Ext(smart_home_provider, "Поставщик услуг Умного дома", "")
+System_Ext(resource_provider, "Поставщик ресурсов ЖКХ", ".")
+System_Ext(resource_provider2, "Поставщик ресурсов ЖКХ", "")
+System_Ext(payment, "Платёжная система", "Провайдер онлайн-платежей")
+System_Ext(registry_org, "Государственные регистрационные органы", "Отвечают за регистрационные действия с объектами недвижимости")
+
+' People use frontends
+Rel(customer, web, "Использует")
+Rel(owner, mobile, "Использует")
+
+' Web ↔ Auth (buyers)
+Rel(web, auth_buyers, "Регистрация / Аутентификация", "REST")
+Rel(auth_buyers, auth_buyers_db, "Чтение/запись", "JDBC")
+
+' Mobile ↔ Tenant core; Tenant core ↔ Smart home connector, payment, CRM, DB
+Rel(mobile, tenant_core, "API", "REST, WS")
+Rel(tenant_core, payment, "Оплата/интеграция")
+Rel(tenant_core, crm_core, "Получение клиентских данных", "REST")
+Rel(tenant_core, tenant_core_db, "Чтение/запись", "JDBC")
+Rel(tenant_core, smart_home_connector, "Проксирование данных", "JDBC")
+
+' Tenant core ↔ resource providers (duplicate nodes in source)
+Rel(tenant_core, resource_provider, "Интеграция")
+Rel(tenant_core, resource_provider2, "Интеграция")
+
+' Smart home connector ↔ External provider
+Rel(smart_home_connector, smart_home_provider, "Интеграция")
+
+' Web ↔ Estate app
+Rel(web, estate_app, "Получить данные по объектам недвижимости", "REST")
+Rel(estate_app, estate_db, "Чтение/запись", "JDBC")
+
+' MART app DB and raw data flows to DWH (CDC)
+Rel(mart_app, mart_db, "Чтение/запись", "JDBC")
+Rel(mart_db, dwh, "Передача сырых данных", "CDC")
+
+' CRM app ↔ CRM DB; CDC to DWH
+Rel(crm_app, crm_db, "Чтение/запись", "JDBC")
+Rel(crm_db, dwh, "Передача сырых данных", "CDC")
+
+' CRM core ↔ its DB; CDC to DWH
+Rel(crm_core, crm_tenant_db, "Чтение/запись", "JDBC")
+Rel(crm_tenant_db, dwh, "Передача сырых данных", "CDC")
+
+' Tenant core DB to DWH (CDC)
+Rel(tenant_core_db, dwh, "Передача сырых данных", "CDC")
+
+' DWH → S3 storage
+Rel(dwh, dwh_s3, "Репликация/выгрузка")
+
+' BI analyst uses DWH; auth via AD (financial)
+Rel(bi_analyst, dwh, "Запросы/аналитика")
+Rel(dwh, ad_fin, "Аутентификация бизнес-аналитика")
+
+' Business analyst auth to AD (apps)
+Rel(biz_analyst, ad_apps, "Аутентификация")
+
+' Manager auth (via AD apps), then uses CRM/estate etc.
+Rel(manager, ad_apps, "Аутентификация")
+Rel(manager, mart_app, "Работа с объектами/сделками")
+Rel(manager, estate_app, "Администрирование объектов")
+
+' 3D Tour: MART web → tour app → tour DB
+Rel(web, tour_app, "Инициировать 3D-тур")
+Rel(crm_app, tour_app, "Интеграция")
+Rel(tour_app, tour_db, "Чтение/запись", "JDBC")
+
+' CRM app publishes catalog to MART app (Kafka)
+Rel(crm_app, mart_app, "Публикация каталога объектов", "Kafka")
+
+' MART app ↔ registry authorities via SMEV/SOAP
+Rel(mart_app, registry_org, "СМЭВ", "SOAP")
+
+' CRM / CRM app ↔ AD for managers
+Rel(crm_app, ad_apps, "Аутентификация менеджеров")
+Rel(crm_core, ad_apps, "Аутентификация менеджеров")
+
+' Accounting system and AD (apps); accountant uses accounting system
+Rel(accountant, accounting_sys, "Работа с учётом")
+Rel(accounting_sys, ad_apps, "Аутентификация")
+
+' Smart home connector ↔ DB
+Rel(smart_home_connector, smart_home_connector_db, "Чтение/запись", "JDBC")
+
+@enduml
+

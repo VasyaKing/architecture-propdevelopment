@@ -1,0 +1,28 @@
+@startuml
+!include /c4/C4_Context.puml
+
+package "Группа сервисов ЖКУ" {
+
+  package "Управление системой домофона" {
+    rectangle "API двери" as DoorControlContext
+  }
+  package "Управление системой шлагбаум" {
+    rectangle "API шлагбаума" as GateControlContext
+  }
+
+}
+
+Person(Guest, "Guest")
+Person(Owner, "Owner")
+Person(Car, "Car")
+
+Rel(Owner, DoorControlContext, "Получает видео с домофона")
+Rel(Owner, DoorControlContext, "Открывает дверь")
+Rel(Owner, DoorControlContext, "Редактирует биометрию в списке доверенных лиц")
+Rel(Guest, DoorControlContext, "Подходит к двери и она открывается")
+
+Rel(Car, GateControlContext, "Подъезжает к шлагбауму и он открывается")
+Rel(Owner, GateControlContext, "Редактирует список разрешенных номеров")
+Rel(Owner, GateControlContext, "Открывает шлагбаум")
+
+@enduml
